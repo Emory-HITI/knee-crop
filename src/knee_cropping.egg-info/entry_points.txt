@@ -1,0 +1,2 @@
+[console_scripts]
+knee-crop = knee_cropping.cli:main

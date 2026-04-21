@@ -1,0 +1,234 @@
+Metadata-Version: 2.4
+Name: knee_cropping
+Version: 0.1.0
+Summary: Deterministic knee radiograph cropping (PNG).
+Author-email: Reza Chavoshi <chavoshi.smr@gmail.com>
+License: MIT License
+        
+        Copyright (c) 2025 HITI-LAB
+        
+        Permission is hereby granted, free of charge, to any person obtaining a copy
+        of this software and associated documentation files (the "Software"), to deal
+        in the Software without restriction, including without limitation the rights
+        to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+        copies of the Software, and to permit persons to whom the Software is
+        furnished to do so, subject to the following conditions:
+        
+        The above copyright notice and this permission notice shall be included in all
+        copies or substantial portions of the Software.
+        
+        THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+        IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+        FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+        AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+        LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+        OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+        SOFTWARE.
+        
+Keywords: medical imaging,radiography,knee,cropping,opencv
+Classifier: Development Status :: 3 - Alpha
+Classifier: Intended Audience :: Science/Research
+Classifier: License :: OSI Approved :: MIT License
+Classifier: Programming Language :: Python
+Classifier: Programming Language :: Python :: 3
+Classifier: Programming Language :: Python :: 3 :: Only
+Classifier: Programming Language :: Python :: 3.9
+Classifier: Programming Language :: Python :: 3.10
+Classifier: Programming Language :: Python :: 3.11
+Classifier: Operating System :: OS Independent
+Classifier: Topic :: Scientific/Engineering :: Image Processing
+Requires-Python: >=3.9
+Description-Content-Type: text/markdown
+License-File: LICENSE
+Requires-Dist: numpy<2,>=1.26
+Requires-Dist: pandas<3,>=2.2
+Requires-Dist: opencv-python<5,>=4.8
+Requires-Dist: scipy<2,>=1.14
+Requires-Dist: tqdm<5,>=4.67
+Dynamic: license-file
+
+# knee_cropping
+
+Deterministic knee radiograph cropping for **PNG** images.  
+This package supports **bilateral** (default) and **unilateral** knee radioraphy image inputs.
+
+---
+
+## Install
+
+```bash
+# from the repo root (where pyproject.toml lives)
+pip install -e .
+
+Requirements
+
+Python ≥ 3.8
+
+Dependencies are pinned in pyproject.toml to match the golden run:
+numpy, pandas, opencv-python, Pillow, scipy, scikit-image, matplotlib, tqdm
+
+Requirements
+
+Python ≥ 3.8
+
+Dependencies are pinned in pyproject.toml to match the golden run:
+numpy, pandas, opencv-python, Pillow, scipy, scikit-image, matplotlib, tqdm
+
+
+from knee_cropping.pipeline import run_pipeline
+
+# Bilateral (default)
+run_pipeline(
+    input_csv="path/to/your.csv",
+    base_path="/data/MRKR_LUT_PNG",
+    output_dir="cropped_out",
+    n_processes=8,
+    log_to="both"  # "console" | "file" | "both"
+)
+
+# Unilateral (skip split; process as a single knee)
+run_pipeline(
+    input_csv="path/to/your_unilateral.csv",
+    base_path="/data/MRKR_LUT_PNG",
+    output_dir="cropped_out_uni_R",
+    n_processes=4,
+    log_to="console",
+    input_mode="unilateral",
+    unilateral_laterality="right"  # or "left"
+)
+
+Logging
+
+The pipeline supports three modes via log_to:
+
+"console" (default): only WARNING/ERROR printed live (quiet).
+
+"file": full INFO detail written to a log file in the output folder.
+
+"both": warnings/errors to console and full info to file.
+
+Log file
+
+Location: inside your output_dir
+
+Name: knee_processing_YYYYMMDD_HHMM.log
+
+What’s logged
+
+Run lifecycle per image (Starting index i…, Finished index i in …s)
+
+File I/O (input path read, output paths written)
+
+Preprocessing details (resize, trim, Gaussian kernel, Sobel threshold)
+
+Border/line search bands and detected borders
+
+Bilateral split column chosen
+
+Per-knee steps (CLAHE settings, ROI band, black-box handling, smoothing)
+
+Warnings/errors (e.g., “Left knee failed for …: reason”)
+
+A tqdm progress bar shows in the console (not in the log file)
+
+Parallelism note: With multiprocessing, log lines can appear out of order. Each line includes the index (idx) for correlation.
+
+Hyperparameters
+
+All knobs live in knee_cropping/config.py → CropConfig.
+Defaults match the original script to preserve behavior. You may override any when calling run_pipeline:
+
+from knee_cropping.config import CropConfig
+from knee_cropping.pipeline import run_pipeline
+
+cfg = CropConfig(clahe_clip=3.0, sobel_threshold=120)
+run_pipeline(..., config=cfg)
+
+
+| Name                    | Default       | What it does                                          | Type / Format           |
+| ----------------------- | ------------- | ----------------------------------------------------- | ----------------------- |
+| `resize_height`         | `1100`        | Target image height before processing                 | int (px)                |
+| `vertical_trim`         | `50`          | Trim top/bottom borders after resize                  | int (px)                |
+| `sobel_threshold`       | `150`         | Edge magnitude threshold for binarized edges          | int `0–255`             |
+| `gaussian_kernel`       | `(5, 5)`      | Pre-Sobel smoothing to reduce noise                   | tuple of **odd** ints   |
+| `sobel_ksize`           | `3`           | Sobel operator kernel size                            | odd int (1, 3, 5, …)    |
+| `line_search_frac`      | `0.10`        | Border width/height fraction used to find outer lines | float `0–1`             |
+| `min_vert_line_frac`    | `0.30`        | Min vertical line length (fraction of image height)   | float `0–1`             |
+| `min_horiz_line_frac`   | `0.30`        | Min horizontal line width (fraction of image width)   | float `0–1`             |
+| `split_band`            | `(0.30,0.60)` | Width range where bilateral separator is searched     | two floats `0–1`        |
+| `intensity_offset`      | `100`         | Right-knee intensity peak offset (px)                 | int (px)                |
+| `clahe_clip`            | `2.0`         | CLAHE clip limit (contrast strength)                  | float > 0               |
+| `clahe_tile`            | `(16,16)`     | CLAHE tile grid size                                  | tuple of ints           |
+| `start_row_frac`        | `0.20`        | ROI start row as fraction of height                   | float `0–1`             |
+| `end_row_frac`          | `0.80`        | ROI end row as fraction of height                     | float `0–1`             |
+| `black_box_offset`      | `50`          | Pixels to shift ROI away from black-box rows          | int (px)                |
+| `edge_threshold_offset` | `5`           | +offset above mean for thresholding within ROI        | int                     |
+| `edge_threshold_min`    | `100`         | Minimum edge threshold in ROI                         | int                     |
+| `morph_kernel`          | `(5, 5)`      | Structuring element size for morphological ops        | tuple of ints           |
+| `savgol_window`         | `21`          | Savitzky–Golay smoothing window (odd)                 | odd int > `savgol_poly` |
+| `savgol_poly`           | `3`           | Savitzky–Golay polynomial order                       | int < `savgol_window`   |
+
+
+Guidance
+
+Increase thresholds (e.g., sobel_threshold) to reduce noise; decrease to detect fainter edges.
+
+Larger kernels/smoothing → more robust but less sensitive.
+
+If scans are off-center, adjust split_band.
+
+For scans with prominent black-box markers, increase black_box_offset.
+
+Unilateral vs Bilateral
+
+Bilateral (default): image is split into right/left knees internally; both are processed and saved.
+
+Unilateral: skip the split and process the whole image as one knee.
+Set input_mode="unilateral" and unilateral_laterality="right" or "left".
+
+
+Reproducibility (Golden Set)
+
+The package preserves the original MRKR pipeline.
+
+Equivalence verified on a 20-image bilateral subset (→ 40 crops) with pinned dependencies.
+
+For strict reproducibility across machines, keep dependencies pinned as provided.
+
+Performance & Parallelism
+
+Use n_processes to match your hardware (e.g., laptop: 2–8; workstation: higher).
+
+More processes increase CPU usage and throughput; logs from multiple workers interleave.
+
+I/O speed (SSD vs HDD) can bottleneck large runs.
+
+Troubleshooting
+
+No outputs / early errors: confirm processed_png_path values are relative to base_path, and files exist.
+
+“cfg is not defined”: ensure helper functions that use config accept config and set cfg = config or CropConfig().
+
+Collector errors: worker results must be dicts with keys idx, status, path, error.
+
+Logging too noisy: use log_to="console" (console shows only WARN/ERROR). For full detail, use "file" or "both".
+
+
+from knee_cropping.config import CropConfig
+from knee_cropping.pipeline import run_pipeline
+
+run_pipeline(
+    input_csv: str,
+    base_path: str,
+    output_dir: str,
+    n_processes: int = 4,
+    log_to: str = "console",                 # "console" | "file" | "both"
+    config: CropConfig | None = None,        # or Optional[CropConfig] if on Python <3.10
+    input_mode: str = "bilateral",           # "bilateral" | "unilateral"
+    unilateral_laterality: str | None = None # "right" | "left" (required for unilateral)
+)
+
+
+License
+
+See LICENSE.
